@@ -89,7 +89,7 @@ pub struct Response {
     pub(crate) content: Bytes,
     pub(crate) cookies: Cookies,
     pub(crate) session: Session,
-    pub view: Option<ViewBag>,
+    pub(crate) view: Option<ViewBag>,
     // TODO: temp fix
     pub(crate) writer: Option<Arc<dyn WriterErasure>>,
     pub(crate) is_next: bool,

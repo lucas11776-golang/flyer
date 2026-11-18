@@ -104,6 +104,17 @@ impl Request {
             .unwrap_or(&String::new())
             .into()
     }
+    
+    #[inline]
+    pub fn parameter_parse<T: std::str::FromStr>(&self, k: impl Into<String>) -> crate::Result<T> 
+    where
+        T::Err: Into<anyhow::Error>,
+    {
+        self
+            .parameter(k)
+            .parse::<T>()
+            .map_err(Into::into)
+    }
 
     pub fn queries(&self) -> Values {
         self
