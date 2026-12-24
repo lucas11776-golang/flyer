@@ -1,0 +1,19 @@
+[package]
+name = "flyer"
+version = "4.0.0"
+authors = ["Themba Lucas Ngubeni <thembangubeni04@email.com>"]
+license = "MIT"
+description = "HTTP framework for rust"
+readme = "README.md"
+homepage = "https://github.com/lucas11776-golang/flyer"
+repository = "https://github.com/lucas11776-golang/flyer"
+keywords = ["http", "web", "framework"]
+categories = ["web-programming", "web-programming::http-server", "web-programming::websocket"]
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+bytes = "1.12.2"
+futures = "0.3.34"
+once_cell = "1.21.4"
+tokio = { version = "1.55.0", features = ["full"] }
