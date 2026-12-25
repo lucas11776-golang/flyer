@@ -21,4 +21,4 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Run Cargo Tests
-        run: cargo test --all-targets --verbose
+        run: cargo test --verbose --all-targets -- --test-threads=1

@@ -10,7 +10,6 @@ pub(crate) static mut ROUTES_MIDDLEWARE: LazyCell<Middlewares> = LazyCell::new(|
 pub(crate) static mut ROUTE_NOT_FOUND: OnceCell<HttpHandler> = OnceCell::new();
 // pub(crate) static mut ROUTE_ERROR: OnceCell<Middlewares> = LazyCell::new(|| { Default::default() });
 
-
 #[derive(Default)]
 pub struct Middlewares {
     inner: HashMap<String, Box<MiddlewareHandler>>,

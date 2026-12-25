@@ -1,11 +1,9 @@
 use crate::{
-    Request, Response,
-    response::HTTP_NOT_FOUND,
-    routing::{
+    Request, Response, response::HTTP_NOT_FOUND, routing::{
         resolver::Resolver,
         router::Router,
         routes::{ROUTE_NOT_FOUND, ROUTES_HTTP},
-    },
+    }, utils::url,
 };
 
 pub struct Server {
@@ -23,17 +21,25 @@ impl Server {
         }
     }
 
+
+    // TODO: fix sub
     #[allow(static_mut_refs)]
     pub async fn on_request(&self, req: Request) -> Response {
         unsafe {
             // TODO: need to make host url friendly `api.example.com` -> `https://api.example.com`
             let path = req.path.clone();
-            let sub = &[];
+            let sub: Vec<String> = url::extract_subdomain(&req.host)
+                .split(".")
+                .map(str::to_owned)
+                .collect();
+
             let method = req.method.clone();
 
             let res = Response::new();
 
-            let matched = ROUTES_HTTP.get(&method, sub, &path);
+            let sub_refs: Vec<&str> = sub.iter().map(String::as_str).collect();
+
+            let matched = ROUTES_HTTP.get(&method, &sub_refs, &path);
 
             let Some(route) = matched else {
                 let not_found = ROUTE_NOT_FOUND.get();
@@ -95,14 +101,14 @@ mod on_request {
             });
         });
 
-        server.router().group("api", |router| {
+        server.router().subdomain("api", |router| {
             router.group("products", |router| {
                 router.get("/", async |_req, res| {
                     res.body("<h1>List of products</h1>").ok()
                 });
                 router.group("{{product}}", |router| {
                     router.get("/", async |req, res| {
-                        res.body(format!("Product: {}", req.parameter("product")))
+                        res.body(format!("<h1>Product: {}</h1>", req.parameter("product")))
                             .ok()
                     });
                 });
@@ -123,11 +129,7 @@ mod on_request {
             host: String::from("example.com"),
             method: String::from("GET"),
             path: String::from(""),
-            parameters: {
-                let mut p = HashMap::new();
-                p.insert(String::from("product"), String::from("304"));
-                p
-            },
+            ..Default::default()
         };
 
         let res = server.on_request(req).await;
@@ -155,36 +157,41 @@ mod on_request {
         );
     }
 
-    // #[tokio::test]
-    // pub async fn test_api() {
-    //     let server = seed_server();
+    #[tokio::test]
+    pub async fn test_api() {
+        let server = seed_server();
 
-    //     // Subdomain: `api` | PATH `/products`
-    //     let req = Request {
-    //         host: String::from("api.example.com"),
-    //         method: String::from("GET"),
-    //         path: String::from(""),
-    //         ..Default::default()
-    //     };
+        // Subdomain: `api` | PATH `/products`
+        let req = Request {
+            host: String::from("api.example.com"),
+            method: String::from("GET"),
+            path: String::from("products"),
+            ..Default::default()
+        };
 
-    //     let res = server.on_request(req).await;
+        let res = server.on_request(req).await;
 
-    //     assert_eq!(res.status_code, HTTP_OK);
-    //     assert_eq!(String::from_utf8_lossy(&res.content.to_vec()), "<h1>List of products</h1>");
+        assert_eq!(res.status_code, HTTP_OK);
+        assert_eq!(String::from_utf8_lossy(&res.content.to_vec()), "<h1>List of products</h1>");
 
-    //     // // Subdomain: `api` | PATH `/products`
-    //     // let req = Request {
-    //     //     host: String::from("127.0.0.1"),
-    //     //     method: String::from("GET"),
-    //     //     path: String::from(""),
-    //     //     ..Default::default()
-    //     // };
+        // Subdomain: `api` | PATH `/products`
+        let req = Request {
+            host: String::from("api.example.com"),
+            method: String::from("GET"),
+            path: String::from("products/304"),
+            parameters: {
+                let mut p = HashMap::new();
+                p.insert(String::from("product"), String::from("304"));
+                p
+            },
+            ..Default::default()
+        };
 
-    //     // let res = server.on_request(req).await;
+        let res = server.on_request(req).await;
 
-    //     // assert_eq!(res.status_code, HTTP_OK);
-    //     // assert_eq!(String::from_utf8_lossy(&res.content.to_vec()), "<h1>Hello World</h1>");
-    // }
+        assert_eq!(res.status_code, HTTP_OK);
+        assert_eq!(String::from_utf8_lossy(&res.content.to_vec()), "<h1>Product: 304</h1>");
+    }
 
     #[tokio::test]
     pub async fn test_page_not_found() {

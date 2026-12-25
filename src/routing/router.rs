@@ -74,8 +74,22 @@ impl Router {
         self.groups.push(Group::new(
             group,
             self.middlewares.clone(),
-            crate::utils::url::clean(path),
             self.subdomain.clone(),
+            crate::utils::url::clean(path),
+        ));
+        self.groups.last_mut().unwrap()
+    }
+
+    pub fn subdomain(&mut self, subdomain: &str, group: GroupHandler) -> &mut Group {
+
+        let sub = subdomain.split(".").map(|s| s.to_string()).collect();
+
+
+        self.groups.push(Group::new(
+            group,
+            self.middlewares.clone(),
+            sub,
+            self.path.clone(),
         ));
         self.groups.last_mut().unwrap()
     }
