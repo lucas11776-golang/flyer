@@ -3,7 +3,7 @@ use rustls::ServerConfig;
 
 use crate::{
     server::Server,
-    utils::server::{get_tls_config, server_config, TlsPathConfig},
+    utils::server::{TlsPathConfig, get_tls_config, server_config},
 };
 
 pub mod cookies;
@@ -28,8 +28,9 @@ pub use request::Request;
 pub use response::Response;
 pub use websocket::Websocket;
 
-pub use rust_embed::RustEmbed; /// TODO: need to rename
+/// TODO: need to rename
 pub use rust_embed::Embed;
+pub use rust_embed::RustEmbed;
 
 pub(crate) static mut GLOBAL_SERVER: OnceCell<Server> = OnceCell::new();
 

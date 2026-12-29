@@ -22,6 +22,7 @@ impl HelperFunctions for RequestHelperFunctions {
         engine.register_function("error", Self::error());
         engine.register_function("error_has", Self::error_has());
         engine.register_function("old", Self::old());
+        engine.register_function("old_has", Self::old_has());
         engine.register_function("flash", Self::flash_fn());
         engine.register_function("flash_has", Self::flash_has());
     }
@@ -147,6 +148,16 @@ impl RequestHelperFunctions {
         }
     }
 
+    fn old_has() -> impl Fn(&HashMap<String, Value>) -> tera::Result<Value> + Send + Sync + 'static {
+        |args| {
+            let name = Self::get_arg(args, "name").unwrap_or_default();
+            VIEW_REQUEST_DATA
+                .try_with(|s| to_value(!s.session.old(name).is_empty()))
+                .unwrap()
+                .map_err(|err| err.into())
+        }
+    }
+
     fn flash_fn() -> impl Fn(&HashMap<String, Value>) -> tera::Result<Value> + Send + Sync + 'static {
         |args| {
             let name = Self::get_arg(args, "name").unwrap_or_default();
@@ -161,7 +172,7 @@ impl RequestHelperFunctions {
         |args| {
             let name = Self::get_arg(args, "name").unwrap_or_default();
             VIEW_REQUEST_DATA
-                .try_with(|s|   to_value(!s.session.flash(name).is_empty()))
+                .try_with(|s| to_value(!s.session.flash(name).is_empty()))
                 .unwrap()
                 .map_err(|err| err.into())
         }

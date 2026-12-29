@@ -17,6 +17,14 @@ pub struct File {
     pub content: Bytes,
 }
 
+// // TODO: must fix for easy support (rewrite)
+// pub type _Values = HashMap<String, Value>;
+// pub enum Value {
+//     File(File),
+//     Files(Vec<File>),
+//     Object(_Values),
+// }
+
 #[derive(Debug, Clone, Default)]
 pub struct Form {
     pub values: Values,

@@ -1,4 +1,5 @@
 use std::{env, time::Duration, path::Path, fmt::Write};
+use tokio::fs;
 use uuid::Uuid;
 use tokio::io::AsyncReadExt;
 
@@ -15,7 +16,8 @@ use crate::session::Session;
 
 pub struct LocalSession {
     path: String,
-    duration: Duration
+    duration: Duration,
+    // cleanup_task_runtime: tokio::task::JoinHandle<()>,
 }
 
 impl Hook for LocalSession {
@@ -71,8 +73,6 @@ impl Hook for LocalSession {
 
         let original_serialized = self.serialize_session(&req.session);
 
-
-
         if let Some(new_serialized) = self.serialize_session(&res.session) {
             let should_write = match &original_serialized {
                 Some(orig) => orig != &new_serialized,
@@ -85,7 +85,6 @@ impl Hook for LocalSession {
             }
         }
 
-
         let cookie = res
             .set_cookie("session-id", session_id)
             .set_expires(self.duration)
@@ -96,10 +95,9 @@ impl Hook for LocalSession {
             cookie.set_domain(&url.base_host().unwrap_or(url.host().unwrap_or(String::new())));
         }
 
+        let cookie = cookie.parse();
 
-        let val = cookie.parse();
-
-        next.handle(req, res.set_header("Set-Cookie", val))
+        next.handle(req, res.set_header("Set-Cookie", cookie))
     }
 }
 
@@ -112,21 +110,18 @@ impl LocalSession {
         std::fs::create_dir_all(&path_str)
             .unwrap_or_else(|err| panic!("Failed to create session directory at '{}': {}", path_str, err));
 
-     
         let my = Self {
-            path: path_str,
+            path: path_str.clone(),
             duration: expires,
+            // cleanup_task_runtime: Self::spawn_cleanup_task(path_str, expires,Duration::from_secs(5))
         };
-
-        // Hardcoded from now.
-        my.spawn_cleanup_task(Duration::from_secs(60 * 30));
 
         return my;
     }
 
-    pub fn spawn_cleanup_task(&self, interval: Duration) {
-        let path = self.path.clone();
-        let session_duration = self.duration;
+    pub fn spawn_cleanup_task(path: String, session_duration: Duration, interval: Duration) -> tokio::task::JoinHandle<()> {
+        // let path = path.clone();
+        // let session_duration = duration;
 
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -134,26 +129,49 @@ impl LocalSession {
             .unwrap()
             .spawn(async move {
                 let mut interval_ticker = tokio::time::interval(interval);
-                
+            
                 loop {
-                    if let Ok(mut entries) = tokio::fs::read_dir(&path).await {
-                        while let Ok(Some(entry)) = entries.next_entry().await {
-                            if let Ok(metadata) = entry.metadata().await {
-                                if let Ok(modified) = metadata.modified() {
-                                    if let Ok(elapsed) = modified.elapsed() {
-                                        if elapsed > session_duration {
-                                            let _ = tokio::fs::remove_file(entry.path()).await;
+
+
+
+
+                    match fs::read_dir(&path).await {
+                        Ok(mut entries) => {
+                            while let Ok(Some(entry)) = entries.next_entry().await {
+                                let metadata = match entry.metadata().await {
+                                    Ok(m) => m,
+                                    Err(_) => continue,
+                                };
+
+
+                                // Only process files (skip subdirectories)
+                                if metadata.is_file() {
+                                    if let Ok(modified) = metadata.modified() {
+                                        if let Ok(elapsed) = modified.elapsed() {
+                                            if elapsed > session_duration {
+                                                let file_path = entry.path();
+                                                if let Err(e) = fs::remove_file(&file_path).await {
+                                                    eprintln!("Failed to remove expired file {:?}: {}", file_path, e);
+                                                } else {
+                                                    println!("Successfully cleaned up expired file: {:?}", file_path);
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
+                        Err(e) => {
+                            eprintln!("Failed to read cleanup directory {:?}: {}", path, e);
+                        }
                     }
 
-                    // Wait for the next tick
+                    print!(" ----- Testing ----- ");
+
+                    // Wait for the next tick (the first tick fires immediately)
                     interval_ticker.tick().await;
                 }
-            });
+            })
     }
 
     fn parse_session_file(&self, content: &str) -> Option<Session> {
